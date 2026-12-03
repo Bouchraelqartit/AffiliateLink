@@ -127,8 +127,8 @@ class RegistrationIntegrationTest {
 
         register("advertiser", advertiserBody(email, PASSWORD))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("Conflict"))
-                .andExpect(jsonPath("$.message").isNotEmpty());
+                .andExpect(jsonPath("$.title").value("Conflict"))
+                .andExpect(jsonPath("$.detail").isNotEmpty());
 
         assertRows(email, 1);
     }
@@ -139,8 +139,8 @@ class RegistrationIntegrationTest {
 
         register("advertiser", advertiserBody(email, "court"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Bad Request"))
-                .andExpect(jsonPath("$.message").isNotEmpty());
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.detail").isNotEmpty());
 
         assertRows(email, 0);
     }
@@ -159,8 +159,8 @@ class RegistrationIntegrationTest {
         try {
             register("advertiser", advertiserBody(email, PASSWORD))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.error").value("Conflict"))
-                    .andExpect(jsonPath("$.message")
+                    .andExpect(jsonPath("$.title").value("Conflict"))
+                    .andExpect(jsonPath("$.detail")
                             .value("A database constraint was violated"));
 
             // Le compte échoue : la création du profil doit être annulée.
@@ -264,8 +264,8 @@ class RegistrationIntegrationTest {
         );
 
         if (httpStatus == 400) {
-            result.andExpect(jsonPath("$.error").value("Bad Request"))
-                    .andExpect(jsonPath("$.message").isNotEmpty());
+            result.andExpect(jsonPath("$.title").value("Bad Request"))
+                    .andExpect(jsonPath("$.detail").isNotEmpty());
 
             assertRows(attackerEmail, 0);
         } else {
