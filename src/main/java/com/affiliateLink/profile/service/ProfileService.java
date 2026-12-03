@@ -18,7 +18,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.affiliateLink.profile.api.CreateAdvertiserProfileCommand;
+import com.affiliateLink.profile.api.CreatePublisherProfileCommand;
+import com.affiliateLink.profile.api.CreatedProfile;
+import com.affiliateLink.profile.entity.Niche;
+import java.util.Locale;
 import java.util.List;
 import java.util.Optional;
 
@@ -123,5 +127,64 @@ public class ProfileService implements ProfileApi {
         return new AdvertiserResponse(advertiser.getId(), advertiser.getEmail(), advertiser.getStatus(),
                 advertiser.getCreatedAt(), advertiser.getCompanyName(), advertiser.getSector(),
                 advertiser.getWebsite());
+    }
+
+    @Override
+    public CreatedProfile createAdvertiserProfile(
+            CreateAdvertiserProfileCommand command
+    ) {
+        AdvertiserRequest request = new AdvertiserRequest(
+                command.email(),
+                command.companyName(),
+                command.sector(),
+                command.website()
+        );
+
+        AdvertiserResponse profile = createAdvertiser(request);
+
+        return new CreatedProfile(
+                profile.id(),
+                profile.email(),
+                profile.status().name()
+        );
+    }
+
+    @Override
+    public CreatedProfile createPublisherProfile(
+            CreatePublisherProfileCommand command
+    ) {
+        PublisherRequest request = new PublisherRequest(
+                command.email(),
+                command.firstName(),
+                command.lastName(),
+                parseNiche(command.niche()),
+                command.bio(),
+                command.country()
+        );
+
+        PublisherResponse profile = createPublisher(request);
+
+        return new CreatedProfile(
+                profile.id(),
+                profile.email(),
+                profile.status().name()
+        );
+    }
+
+    private Niche parseNiche(String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Niche is required");
+        }
+
+        try {
+            return Niche.valueOf(
+                    value.trim().toUpperCase(Locale.ROOT)
+            );
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "Niche must be one of: BEAUTY, TECH, GAMING, "
+                            + "TRAVEL, LIFESTYLE, FOOD, SPORT"
+            );
+        }
     }
 }
