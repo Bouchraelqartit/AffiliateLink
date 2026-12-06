@@ -2,6 +2,7 @@ package com.affiliateLink.auth.entity;
 
 import jakarta.persistence.*;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -53,6 +54,21 @@ public class AuthSession {
         return revokedAt == null
                 && now.isBefore(absoluteExpiresAt)
                 && now.isBefore(idleExpiresAt);
+    }
+
+    public void renewIdleExpiration(Instant now, Duration idleTtl) {
+        Objects.requireNonNull(now);
+        Objects.requireNonNull(idleTtl);
+        if (idleTtl.isZero() || idleTtl.isNegative()) {
+            throw new IllegalArgumentException("Idle duration must be positive");
+        }
+        if (!isActive(now)) {
+            throw new IllegalStateException("Session is expired or revoked");
+        }
+
+        Instant candidate = now.plus(idleTtl);
+        this.idleExpiresAt = candidate.isBefore(absoluteExpiresAt)
+                ? candidate : absoluteExpiresAt;
     }
 
     public void revoke(Instant now) {

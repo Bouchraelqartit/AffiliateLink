@@ -10,6 +10,22 @@ import java.util.HexFormat;
 @Component
 public class TokenHasher {
 
+    public boolean matches(String token, String expectedHash) {
+        if (token == null || token.isBlank() || expectedHash == null) {
+            return false;
+        }
+        try {
+            byte[] expected = HexFormat.of().parseHex(expectedHash);
+            if (expected.length != 32) {
+                return false;
+            }
+            byte[] actual = HexFormat.of().parseHex(hash(token));
+            return MessageDigest.isEqual(expected, actual);
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
     public String hash(String token) {
         if (token == null || token.isBlank()) {
             throw new IllegalArgumentException("Token is required");

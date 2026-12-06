@@ -57,6 +57,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/auth/login",
+                                "/api/auth/refresh",
                                 "/api/auth/register/advertiser",
                                 "/api/auth/register/publisher").permitAll()
                         .requestMatchers(HttpMethod.PATCH,
