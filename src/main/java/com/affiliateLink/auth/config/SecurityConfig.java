@@ -58,6 +58,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/auth/login",
                                 "/api/auth/refresh",
+                                "/api/auth/logout",
                                 "/api/auth/register/advertiser",
                                 "/api/auth/register/publisher").permitAll()
                         .requestMatchers(HttpMethod.PATCH,
