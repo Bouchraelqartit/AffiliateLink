@@ -1,2 +1,4 @@
-@org.springframework.modulith.ApplicationModule(allowedDependencies = {"profile::api", "common"})
+@org.springframework.modulith.ApplicationModule(
+        allowedDependencies = {"auth::api", "profile::api", "common"}
+)
 package com.affiliateLink.offer;

@@ -187,4 +187,16 @@ public class ProfileService implements ProfileApi {
             );
         }
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isProfileActive(Long profileId) {
+        if (profileId == null) {
+            return false;
+        }
+
+        return profileRepository.findById(profileId)
+                .map(profile -> profile.getStatus() == ProfileStatus.ACTIVE)
+                .orElse(false);
+    }
 }
