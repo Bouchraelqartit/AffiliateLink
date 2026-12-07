@@ -35,7 +35,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "spring.docker.compose.enabled=false",
-        "spring.jpa.show-sql=false"
+        "spring.jpa.show-sql=false",
+        // Public test fixture: never use this key outside tests.
+        "app.security.jwt.secret-base64=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 })
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @Import(RegistrationIntegrationTest.DatabaseConfiguration.class)

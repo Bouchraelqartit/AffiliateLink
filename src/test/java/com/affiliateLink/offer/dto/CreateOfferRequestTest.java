@@ -74,11 +74,12 @@ class CreateOfferRequestTest {
     }
 
     @Test
-    void shouldRejectMissingAdvertiserId() {
-        assertViolation(request(
+    void shouldAcceptMissingAdvertiserId() {
+        // The service obtains the advertiser from the authenticated account.
+        assertThat(validator.validate(request(
                 null, "Offer", "Description",
                 "https://example.com", "TECH", Set.of()
-        ), "advertiserId");
+        ))).isEmpty();
     }
 
     @Test

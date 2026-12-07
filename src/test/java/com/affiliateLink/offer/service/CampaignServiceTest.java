@@ -1,5 +1,6 @@
 package com.affiliateLink.offer.service;
 
+import com.affiliateLink.auth.api.CurrentUserApi;
 import com.affiliateLink.common.BusinessConflictException;
 import com.affiliateLink.common.InvalidStatusTransitionException;
 import com.affiliateLink.common.ResourceNotFoundException;
@@ -16,6 +17,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -33,6 +35,7 @@ class CampaignServiceTest {
     @Mock OfferRepository offerRepository;
     @Mock CampaignMapper campaignMapper;
     @Mock ProfileApi profileApi;
+    @Mock CurrentUserApi currentUser;
 
     @InjectMocks CampaignService service;
 
@@ -46,6 +49,7 @@ class CampaignServiceTest {
         Campaign campaign = new Campaign();
         campaign.setStartDate(LocalDate.now());
         campaign.setEndDate(LocalDate.now().plusDays(10));
+        campaign.setOffer(offer());
         return campaign;
     }
 
@@ -62,6 +66,7 @@ class CampaignServiceTest {
 
     @Test
     void shouldCreateCampaignForActiveAdvertiser() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         Offer offer = offer();
         Campaign campaign = campaign();
 
@@ -79,6 +84,7 @@ class CampaignServiceTest {
 
     @Test
     void shouldRejectCampaignForMissingOffer() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         when(offerRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.create(99L, request()))
@@ -89,6 +95,7 @@ class CampaignServiceTest {
 
     @Test
     void shouldRejectCampaignForInactiveAdvertiser() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         Offer offer = offer();
         when(offerRepository.findById(1L)).thenReturn(Optional.of(offer));
         when(profileApi.isAdvertiserActive(10L)).thenReturn(false);
@@ -101,6 +108,7 @@ class CampaignServiceTest {
 
     @Test
     void shouldListAllCampaignsWhenStatusIsNull() {
+        when(currentUser.isAdministrator()).thenReturn(true);
         Campaign campaign = campaign();
         when(campaignRepository.findAll()).thenReturn(List.of(campaign));
 
@@ -112,6 +120,7 @@ class CampaignServiceTest {
 
     @Test
     void shouldFilterCampaignsByStatus() {
+        when(currentUser.isAdministrator()).thenReturn(true);
         when(campaignRepository.findByStatus(CampaignStatus.DRAFT))
                 .thenReturn(List.of(campaign()));
 
@@ -122,6 +131,7 @@ class CampaignServiceTest {
 
     @Test
     void shouldRejectStatusUpdateForMissingCampaign() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         when(campaignRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.updateStatus(99L, CampaignStatus.ACTIVE))
@@ -132,6 +142,8 @@ class CampaignServiceTest {
     @EnumSource(value = CampaignStatus.class,
             names = {"PAUSED", "ENDED"})
     void shouldRejectInvalidTransitionFromDraft(CampaignStatus requested) {
+        when(profileApi.isAdvertiserActive(10L)).thenReturn(true);
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         Campaign campaign = campaign();
         when(campaignRepository.findById(1L)).thenReturn(Optional.of(campaign));
 
@@ -143,6 +155,8 @@ class CampaignServiceTest {
 
     @Test
     void shouldRejectReturnToDraft() {
+        when(profileApi.isAdvertiserActive(10L)).thenReturn(true);
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         when(campaignRepository.findById(1L))
                 .thenReturn(Optional.of(campaign()));
 
@@ -152,6 +166,8 @@ class CampaignServiceTest {
 
     @Test
     void shouldPauseActiveCampaign() {
+        when(profileApi.isAdvertiserActive(10L)).thenReturn(true);
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         Campaign campaign = campaign();
         campaign.activate();
 
@@ -164,6 +180,8 @@ class CampaignServiceTest {
 
     @Test
     void shouldEndActiveCampaign() {
+        when(profileApi.isAdvertiserActive(10L)).thenReturn(true);
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         Campaign campaign = campaign();
         campaign.activate();
 
@@ -176,6 +194,8 @@ class CampaignServiceTest {
 
     @Test
     void shouldEndPausedCampaign() {
+        when(profileApi.isAdvertiserActive(10L)).thenReturn(true);
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         Campaign campaign = campaign();
         campaign.activate();
         campaign.pause();
@@ -215,4 +235,72 @@ class CampaignServiceTest {
         verify(campaignRepository).findByOffer_AdvertiserIdAndStatus(
                 10L, CampaignStatus.ACTIVE);
     }
+
+    @Test
+    void shouldRejectCampaignCreationForAnotherAdvertisersOffer() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(20L);
+        when(offerRepository.findById(1L)).thenReturn(Optional.of(offer()));
+
+        assertThatThrownBy(() -> service.create(1L, request()))
+                .isInstanceOf(AccessDeniedException.class);
+
+        verifyNoInteractions(profileApi, campaignMapper);
+        verify(campaignRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldRejectStatusChangeForAnotherAdvertisersCampaign() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(20L);
+        Campaign campaign = campaign();
+        campaign.activate();
+        when(campaignRepository.findById(1L)).thenReturn(Optional.of(campaign));
+
+        assertThatThrownBy(() -> service.updateStatus(1L, CampaignStatus.PAUSED))
+                .isInstanceOf(AccessDeniedException.class);
+
+        assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.ACTIVE);
+        verifyNoInteractions(profileApi);
+    }
+
+    @Test
+    void shouldRejectStatusChangeWhenOwnerIsInactive() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
+        Campaign campaign = campaign();
+        campaign.activate();
+        when(campaignRepository.findById(1L)).thenReturn(Optional.of(campaign));
+        when(profileApi.isAdvertiserActive(10L)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.updateStatus(1L, CampaignStatus.PAUSED))
+                .isInstanceOf(BusinessConflictException.class);
+
+        assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.ACTIVE);
+    }
+
+    @Test
+    void shouldListOnlyCurrentAdvertisersCampaigns() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
+        when(campaignRepository.findByOffer_AdvertiserId(10L))
+                .thenReturn(List.of(campaign()));
+
+        service.findByStatus(null);
+
+        verify(campaignRepository).findByOffer_AdvertiserId(10L);
+        verify(campaignRepository, never()).findAll();
+        verify(campaignRepository, never()).findByStatus(any());
+    }
+
+    @Test
+    void shouldFilterCurrentAdvertisersCampaignsByStatus() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
+        when(campaignRepository.findByOffer_AdvertiserIdAndStatus(
+                10L, CampaignStatus.DRAFT)).thenReturn(List.of(campaign()));
+
+        service.findByStatus(CampaignStatus.DRAFT);
+
+        verify(campaignRepository).findByOffer_AdvertiserIdAndStatus(
+                10L, CampaignStatus.DRAFT);
+        verify(campaignRepository, never()).findAll();
+        verify(campaignRepository, never()).findByStatus(any());
+    }
+
 }

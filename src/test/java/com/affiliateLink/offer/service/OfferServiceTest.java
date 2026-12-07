@@ -1,5 +1,6 @@
 package com.affiliateLink.offer.service;
 
+import com.affiliateLink.auth.api.CurrentUserApi;
 import com.affiliateLink.common.BusinessConflictException;
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.offer.dto.CreateOfferRequest;
@@ -22,6 +23,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.List;
 import java.util.Optional;
@@ -38,6 +40,7 @@ class OfferServiceTest {
     @Mock TagRepository tagRepository;
     @Mock OfferMapper offerMapper;
     @Mock ProfileApi profileApi;
+    @Mock CurrentUserApi currentUser;
 
     @InjectMocks OfferService service;
 
@@ -49,6 +52,7 @@ class OfferServiceTest {
 
     @Test
     void shouldCreateOfferForActiveAdvertiser() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         when(profileApi.isAdvertiserActive(10L)).thenReturn(true);
         when(offerRepository.save(any(Offer.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -66,6 +70,7 @@ class OfferServiceTest {
 
     @Test
     void shouldRejectOfferWhenAdvertiserInactiveOrMissing() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         when(profileApi.isAdvertiserActive(10L)).thenReturn(false);
 
         assertThatThrownBy(() -> service.create(createRequest(Set.of())))
@@ -76,6 +81,7 @@ class OfferServiceTest {
 
     @Test
     void shouldNormalizeAndReuseExistingTags() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         when(profileApi.isAdvertiserActive(10L)).thenReturn(true);
         Tag existing = new Tag("tech");
         when(tagRepository.findByName("tech"))
@@ -94,6 +100,7 @@ class OfferServiceTest {
 
     @Test
     void shouldCreateNewTagWhenMissing() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         when(profileApi.isAdvertiserActive(10L)).thenReturn(true);
         when(tagRepository.findByName("spring")).thenReturn(Optional.empty());
         when(tagRepository.save(any(Tag.class)))
@@ -129,6 +136,8 @@ class OfferServiceTest {
 
     @Test
     void shouldUpdateExistingOffer() {
+        when(profileApi.isAdvertiserActive(10L)).thenReturn(true);
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         Offer offer = new Offer();
         offer.setAdvertiserId(10L);
         when(offerRepository.findById(1L)).thenReturn(Optional.of(offer));
@@ -148,6 +157,7 @@ class OfferServiceTest {
 
     @Test
     void shouldRejectUpdateOfUnknownOffer() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         when(offerRepository.findById(99L)).thenReturn(Optional.empty());
 
         UpdateOfferRequest request = new UpdateOfferRequest(
@@ -193,4 +203,66 @@ class OfferServiceTest {
 
         assertThat(result).isEmpty();
     }
+
+    @Test
+    void shouldCreateOfferUsingAuthenticatedAdvertiserWhenIdIsMissing() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
+        when(profileApi.isAdvertiserActive(10L)).thenReturn(true);
+        when(offerRepository.save(any(Offer.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        CreateOfferRequest request = new CreateOfferRequest(
+                null, "Offer", "Description",
+                "https://example.com", "TECH", Set.of());
+
+        service.create(request);
+
+        ArgumentCaptor<Offer> captor = ArgumentCaptor.forClass(Offer.class);
+        verify(offerRepository).save(captor.capture());
+        assertThat(captor.getValue().getAdvertiserId()).isEqualTo(10L);
+    }
+
+    @Test
+    void shouldRejectCreationForAnotherAdvertiser() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(20L);
+
+        assertThatThrownBy(() -> service.create(createRequest(Set.of())))
+                .isInstanceOf(AccessDeniedException.class);
+
+        verifyNoInteractions(profileApi, offerRepository, tagRepository, offerMapper);
+    }
+
+    @Test
+    void shouldRejectUpdateOfAnotherAdvertisersOffer() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
+        Offer offer = new Offer();
+        offer.setAdvertiserId(20L);
+        when(offerRepository.findById(1L)).thenReturn(Optional.of(offer));
+        UpdateOfferRequest request = new UpdateOfferRequest(
+                "Changed", "Description", "https://example.com", "TECH", Set.of());
+
+        assertThatThrownBy(() -> service.update(1L, request))
+                .isInstanceOf(AccessDeniedException.class);
+
+        verify(offerRepository, never()).save(any());
+        verifyNoInteractions(profileApi, tagRepository);
+        assertThat(offer.getTitle()).isNull();
+    }
+
+    @Test
+    void shouldRejectUpdateWhenOwnerIsInactive() {
+        when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
+        Offer offer = new Offer();
+        offer.setAdvertiserId(10L);
+        when(offerRepository.findById(1L)).thenReturn(Optional.of(offer));
+        when(profileApi.isAdvertiserActive(10L)).thenReturn(false);
+        UpdateOfferRequest request = new UpdateOfferRequest(
+                "Changed", "Description", "https://example.com", "TECH", Set.of());
+
+        assertThatThrownBy(() -> service.update(1L, request))
+                .isInstanceOf(BusinessConflictException.class);
+
+        verify(offerRepository, never()).save(any());
+        assertThat(offer.getTitle()).isNull();
+    }
+
 }
