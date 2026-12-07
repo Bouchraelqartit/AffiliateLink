@@ -74,7 +74,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/offres", "/api/offres/{id}")
                                 .hasAnyRole("ADVERTISER", "PUBLISHER", "ADMIN")
-                        // SEC-12 adds business ownership checks to these writes.
+                        // Offer services also require the authenticated advertiser to own the resource.
                         .requestMatchers(HttpMethod.POST,
                                 "/api/offres", "/api/offres/{offerId}/campaigns")
                                 .hasRole("ADVERTISER")
@@ -82,9 +82,9 @@ public class SecurityConfig {
                                 "/api/offres/{id}").hasRole("ADVERTISER")
                         .requestMatchers(HttpMethod.PATCH,
                                 "/api/campaigns/{id}/status").hasRole("ADVERTISER")
-                        // Advertiser listing awaits the owner-scoped query in SEC-12.
+                        // The service limits advertiser results to their own profile.
                         .requestMatchers(HttpMethod.GET,
-                                "/api/campaigns").hasRole("ADMIN")
+                                "/api/campaigns").hasAnyRole("ADVERTISER", "ADMIN")
                         .anyRequest().denyAll())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();

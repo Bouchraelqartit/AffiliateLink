@@ -1,5 +1,6 @@
 package com.affiliateLink.offer.service;
 
+import com.affiliateLink.auth.api.CurrentUserApi;
 import com.affiliateLink.common.BusinessConflictException;
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.offer.dto.CreateOfferRequest;
@@ -17,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,22 +35,29 @@ public class OfferService {
     private final TagRepository tagRepository;
     private final OfferMapper offerMapper;
     private final ProfileApi profileApi;
+    private final CurrentUserApi currentUser;
 
     public OfferService(OfferRepository offerRepository, TagRepository tagRepository,
-                        OfferMapper offerMapper, ProfileApi profileApi) {
+                        OfferMapper offerMapper, ProfileApi profileApi,
+                        CurrentUserApi currentUser) {
         this.offerRepository = offerRepository;
         this.tagRepository = tagRepository;
         this.offerMapper = offerMapper;
         this.profileApi = profileApi;
+        this.currentUser = currentUser;
     }
 
     public OfferResponse create(CreateOfferRequest request) {
-        if (!profileApi.isAdvertiserActive(request.advertiserId())) {
+        Long advertiserId = currentUser.requireAdvertiserProfileId();
+        if (request.advertiserId() != null && !advertiserId.equals(request.advertiserId())) {
+            throw new AccessDeniedException("Access denied");
+        }
+        if (!profileApi.isAdvertiserActive(advertiserId)) {
             throw new BusinessConflictException("Advertiser does not exist or is not ACTIVE");
         }
 
         Offer offer = new Offer();
-        offer.setAdvertiserId(request.advertiserId());
+        offer.setAdvertiserId(advertiserId);
         offer.setTitle(request.title());
         offer.setDescription(request.description());
         offer.setLandingUrl(request.landingUrl());
@@ -56,12 +65,13 @@ public class OfferService {
         offer.replaceTags(resolveTags(request.tags()));
 
         Offer saved = offerRepository.save(offer);
-        log.info("Offer created successfully: offerId={}, advertiserId={}", saved.getId(), saved.getAdvertiserId());
+        log.info("Offer created successfully: offerId={}", saved.getId());
         return offerMapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
     public Page<OfferResponse> search(String niche, Long advertiserId, String tag, String keyword, Pageable pageable) {
+        currentUser.requireCatalogAccess();
         Specification<Offer> specification = Specification
                 .where(OfferSpecification.hasNiche(niche))
                 .and(OfferSpecification.hasAdvertiserId(advertiserId))
@@ -73,14 +83,22 @@ public class OfferService {
 
     @Transactional(readOnly = true)
     public OfferResponse getById(Long id) {
+        currentUser.requireCatalogAccess();
         Offer offer = offerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Offer not found with id: " + id));
         return offerMapper.toResponse(offer);
     }
 
     public OfferResponse update(Long id, UpdateOfferRequest request) {
+        Long advertiserId = currentUser.requireAdvertiserProfileId();
         Offer offer = offerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Offer not found with id: " + id));
+        if (!advertiserId.equals(offer.getAdvertiserId())) {
+            throw new AccessDeniedException("Access denied");
+        }
+        if (!profileApi.isAdvertiserActive(advertiserId)) {
+            throw new BusinessConflictException("Advertiser does not exist or is not ACTIVE");
+        }
 
         offer.setTitle(request.title());
         offer.setDescription(request.description());

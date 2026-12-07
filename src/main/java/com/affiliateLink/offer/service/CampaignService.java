@@ -1,5 +1,6 @@
 package com.affiliateLink.offer.service;
 
+import com.affiliateLink.auth.api.CurrentUserApi;
 import com.affiliateLink.common.BusinessConflictException;
 import com.affiliateLink.common.InvalidStatusTransitionException;
 import com.affiliateLink.common.ResourceNotFoundException;
@@ -14,6 +15,7 @@ import com.affiliateLink.offer.repository.OfferRepository;
 import com.affiliateLink.profile.api.ProfileApi;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,18 +31,23 @@ public class CampaignService {
     private final OfferRepository offerRepository;
     private final CampaignMapper campaignMapper;
     private final ProfileApi profileApi;
+    private final CurrentUserApi currentUser;
 
     public CampaignService(CampaignRepository campaignRepository, OfferRepository offerRepository,
-                           CampaignMapper campaignMapper, ProfileApi profileApi) {
+                           CampaignMapper campaignMapper, ProfileApi profileApi,
+                           CurrentUserApi currentUser) {
         this.campaignRepository = campaignRepository;
         this.offerRepository = offerRepository;
         this.campaignMapper = campaignMapper;
         this.profileApi = profileApi;
+        this.currentUser = currentUser;
     }
 
     public CampaignResponse create(Long offerId, CreateCampaignRequest request) {
+        Long advertiserId = currentUser.requireAdvertiserProfileId();
         Offer offer = offerRepository.findById(offerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Offer not found with id: " + offerId));
+        requireOwnership(offer, advertiserId);
 
         if (!profileApi.isAdvertiserActive(offer.getAdvertiserId())) {
             throw new BusinessConflictException("Offer advertiser does not exist or is not ACTIVE");
@@ -55,15 +62,31 @@ public class CampaignService {
 
     @Transactional(readOnly = true)
     public List<CampaignResponse> findByStatus(CampaignStatus status) {
-        List<Campaign> campaigns = status == null
-                ? campaignRepository.findAll()
-                : campaignRepository.findByStatus(status);
+        List<Campaign> campaigns;
+        if (currentUser.isAdministrator()) {
+            campaigns = status == null
+                    ? campaignRepository.findAll()
+                    : campaignRepository.findByStatus(status);
+        } else {
+            Long advertiserId = currentUser.requireAdvertiserProfileId();
+            campaigns = status == null
+                    ? campaignRepository.findByOffer_AdvertiserId(advertiserId)
+                    : campaignRepository.findByOffer_AdvertiserIdAndStatus(advertiserId, status);
+        }
         return campaigns.stream().map(campaignMapper::toResponse).toList();
     }
 
     public void updateStatus(Long campaignId, CampaignStatus requestedStatus) {
+        Long advertiserId = currentUser.requireAdvertiserProfileId();
         Campaign campaign = campaignRepository.findById(campaignId)
                 .orElseThrow(() -> new ResourceNotFoundException("Campaign not found with id: " + campaignId));
+        requireOwnership(campaign.getOffer(), advertiserId);
+        if (!profileApi.isAdvertiserActive(advertiserId)) {
+            throw new BusinessConflictException("Offer advertiser does not exist or is not ACTIVE");
+        }
+        if (requestedStatus == null) {
+            throw new IllegalArgumentException("Campaign status is required");
+        }
 
         try {
             if (requestedStatus == CampaignStatus.ACTIVE) {
@@ -81,6 +104,12 @@ public class CampaignService {
             log.warn("Campaign status rejected: id={}, requested={}, reason={}",
                     campaignId, requestedStatus, ex.getMessage());
             throw ex;
+        }
+    }
+
+    private void requireOwnership(Offer offer, Long advertiserId) {
+        if (offer == null || !advertiserId.equals(offer.getAdvertiserId())) {
+            throw new AccessDeniedException("Access denied");
         }
     }
 
@@ -104,14 +133,15 @@ public class CampaignService {
         log.info("Campaign activated successfully: campaignId={}, offerId={}", campaign.getId(), offerId);
     }
 
+    // Internal suspension event handling also runs without an HTTP security context.
+    // This operation is not exposed by a controller.
     public void pauseActiveCampaignsForAdvertiser(Long advertiserId) {
         List<Campaign> activeCampaigns =
                 campaignRepository.findByOffer_AdvertiserIdAndStatus(advertiserId, CampaignStatus.ACTIVE);
 
         for (Campaign campaign : activeCampaigns) {
             campaign.pause();
-            log.info("Campaign paused after advertiser suspension: campaignId={}, advertiserId={}",
-                    campaign.getId(), advertiserId);
+            log.info("Campaign paused after advertiser suspension: campaignId={}", campaign.getId());
         }
     }
 }
