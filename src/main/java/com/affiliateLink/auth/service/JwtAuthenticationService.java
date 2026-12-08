@@ -68,8 +68,15 @@ public class JwtAuthenticationService {
             throw invalidToken();
         }
 
-        if (account.getRole() != Role.ADMIN
-                && !profiles.isProfileActive(account.getProfileId())) {
+        boolean profileAllowed =
+                account.getRole() == Role.ADMIN
+                        || profiles.isProfileActive(account.getProfileId())
+                        || (
+                        account.getRole() == Role.PUBLISHER
+                                && profiles.isPublisherPending(account.getProfileId())
+                );
+
+        if (!profileAllowed) {
             throw invalidToken();
         }
 

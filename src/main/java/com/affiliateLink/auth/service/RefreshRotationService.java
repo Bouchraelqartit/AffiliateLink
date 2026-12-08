@@ -51,8 +51,7 @@ public class RefreshRotationService {
         this.clock = clock;
     }
 
-    // The row lock serializes refresh calls for this session across instances.
-    // A dedicated transaction also commits a replay revocation before the facade refuses it.
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<TokenResponse> rotate(Jwt verifiedJwt, String rawToken) {
         Long accountId;
@@ -69,7 +68,6 @@ public class RefreshRotationService {
         AuthSession session = sessions.findByIdForUpdate(sessionId)
                 .orElseThrow(RefreshRotationService::invalidCredentials);
 
-        // Read the time after acquiring the lock: waiting must not bypass expiration.
         Instant now = clock.instant();
         UserAccount account = session.getUserAccount();
         if (!Objects.equals(accountId, account.getId())
@@ -100,9 +98,19 @@ public class RefreshRotationService {
 
         if (!previous.isUsable(now)
                 || !tokenHasher.matches(rawToken, previous.getTokenHash())
-                || !account.isEnabled()
-                || (account.getRole() != Role.ADMIN
-                    && !profiles.isProfileActive(account.getProfileId()))) {
+                || !account.isEnabled()) {
+            throw invalidCredentials();
+        }
+
+        boolean profileAllowed =
+                account.getRole() == Role.ADMIN
+                        || profiles.isProfileActive(account.getProfileId())
+                        || (
+                        account.getRole() == Role.PUBLISHER
+                                && profiles.isPublisherPending(account.getProfileId())
+                );
+
+        if (!profileAllowed) {
             throw invalidCredentials();
         }
 

@@ -6,6 +6,8 @@ public interface ProfileApi {
 
     boolean isProfileActive(Long profileId);
 
+    boolean isPublisherPending(Long publisherId);
+
     CreatedProfile createAdvertiserProfile(CreateAdvertiserProfileCommand command);
 
     CreatedProfile createPublisherProfile(CreatePublisherProfileCommand command);

@@ -3,6 +3,7 @@
         allowedDependencies = {
                 "auth::api",
                 "profile::api",
+                "offer::api",
                 "common"
         }
 )

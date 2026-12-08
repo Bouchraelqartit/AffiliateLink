@@ -199,4 +199,17 @@ public class ProfileService implements ProfileApi {
                 .map(profile -> profile.getStatus() == ProfileStatus.ACTIVE)
                 .orElse(false);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isPublisherPending(Long publisherId) {
+        if (publisherId == null || publisherId <= 0) {
+            return false;
+        }
+
+        return profileRepository.findById(publisherId)
+                .filter(Publisher.class::isInstance)
+                .map(profile -> profile.getStatus() == ProfileStatus.PENDING)
+                .orElse(false);
+    }
 }

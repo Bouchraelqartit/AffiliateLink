@@ -37,6 +37,10 @@ public class AccountUserDetailsService implements UserDetailsService {
                 && (
                 account.getRole() == Role.ADMIN
                         || profileApi.isProfileActive(account.getProfileId())
+                        || (
+                        account.getRole() == Role.PUBLISHER
+                                && profileApi.isPublisherPending(account.getProfileId())
+                )
         );
 
         return new AccountPrincipal(account, enabled);

@@ -28,9 +28,6 @@ public class SecurityConfig {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
 
-    // Sources: Spring Security 7 reference /servlet/architecture.html,
-    // /servlet/authorization/authorize-http-requests.html and
-    // /servlet/authentication/session-management.html.
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
@@ -42,7 +39,6 @@ public class SecurityConfig {
         );
 
         SecurityFilterChain chain = http
-                // Credentials are sent explicitly; authentication uses no cookies.
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -74,7 +70,6 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/offres", "/api/offres/{id}")
                                 .hasAnyRole("ADVERTISER", "PUBLISHER", "ADMIN")
-                        // Offer services also require the authenticated advertiser to own the resource.
                         .requestMatchers(HttpMethod.POST,
                                 "/api/offres", "/api/offres/{offerId}/campaigns")
                                 .hasRole("ADVERTISER")
@@ -82,14 +77,17 @@ public class SecurityConfig {
                                 "/api/offres/{id}").hasRole("ADVERTISER")
                         .requestMatchers(HttpMethod.PATCH,
                                 "/api/campaigns/{id}/status").hasRole("ADVERTISER")
-                        // The service limits advertiser results to their own profile.
                         .requestMatchers(HttpMethod.GET,
                                 "/api/campaigns").hasAnyRole("ADVERTISER", "ADMIN")
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/campaigns/{campaignId}/participations"
+                        )
+                        .hasRole("PUBLISHER")
                         .anyRequest().denyAll())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
 
-        // Startup-only list of class names; no credentials or personal data.
         log.info("Security filters: {}", chain.getFilters().stream()
                 .map(filter -> filter.getClass().getSimpleName()).toList());
         return chain;

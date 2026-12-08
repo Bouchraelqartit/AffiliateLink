@@ -10,10 +10,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
-/**
- * Reads the principal installed by JwtAuthenticationFilter after validation.
- * Source: Spring Security 7, servlet/authentication/architecture.html.
- */
 @Service
 public class CurrentUserService implements CurrentUserApi {
 
@@ -25,6 +21,19 @@ public class CurrentUserService implements CurrentUserApi {
                 || principal.getProfileId() <= 0) {
             throw new AccessDeniedException("Access denied");
         }
+        return principal.getProfileId();
+    }
+
+    @Override
+    public Long requirePublisherProfileId() {
+        AccountPrincipal principal = requirePrincipal();
+
+        if (principal.getRole() != Role.PUBLISHER
+                || principal.getProfileId() == null
+                || principal.getProfileId() <= 0) {
+            throw new AccessDeniedException("Access denied");
+        }
+
         return principal.getProfileId();
     }
 
