@@ -84,6 +84,9 @@ public class SecurityConfig {
                                 "/api/v1/campaigns/{campaignId}/participations"
                         )
                         .hasRole("PUBLISHER")
+                        .requestMatchers(HttpMethod.GET, "/r/{code}")
+                        .permitAll()
+
                         .anyRequest().denyAll())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();

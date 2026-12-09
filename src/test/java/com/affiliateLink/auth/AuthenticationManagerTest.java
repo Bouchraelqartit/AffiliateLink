@@ -22,9 +22,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
-
 import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -45,7 +43,7 @@ class AuthenticationManagerTest {
 
     @BeforeEach
     void setUp() {
-        // Coût réduit uniquement pour accélérer les tests.
+
         passwordEncoder = new BCryptPasswordEncoder(4);
 
         AccountUserDetailsService userDetailsService =

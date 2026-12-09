@@ -4,4 +4,6 @@ public interface CampaignApi {
 
     boolean isCampaignActive(Long campaignId);
 
+    CampaignTrackingTarget getTrackingTarget(Long campaignId);
+
 }

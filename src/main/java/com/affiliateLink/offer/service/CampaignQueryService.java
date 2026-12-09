@@ -2,6 +2,7 @@ package com.affiliateLink.offer.service;
 
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.offer.api.CampaignApi;
+import com.affiliateLink.offer.api.CampaignTrackingTarget;
 import com.affiliateLink.offer.entity.Campaign;
 import com.affiliateLink.offer.entity.CampaignStatus;
 import com.affiliateLink.offer.repository.CampaignRepository;
@@ -20,11 +21,26 @@ public class CampaignQueryService implements CampaignApi {
 
     @Override
     public boolean isCampaignActive(Long campaignId) {
-        Campaign campaign = campaignRepository.findById(campaignId)
+        Campaign campaign = findCampaign(campaignId);
+
+        return campaign.getStatus() == CampaignStatus.ACTIVE;
+    }
+
+    @Override
+    public CampaignTrackingTarget getTrackingTarget(Long campaignId) {
+        Campaign campaign = findCampaign(campaignId);
+
+        return new CampaignTrackingTarget(
+                campaign.getId(),
+                campaign.getOffer().getLandingUrl(),
+                campaign.getStatus() == CampaignStatus.ACTIVE
+        );
+    }
+
+    private Campaign findCampaign(Long campaignId) {
+        return campaignRepository.findById(campaignId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Campaign not found with id: " + campaignId
                 ));
-
-        return campaign.getStatus() == CampaignStatus.ACTIVE;
     }
 }
