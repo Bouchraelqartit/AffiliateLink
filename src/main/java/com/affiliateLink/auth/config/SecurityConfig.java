@@ -86,6 +86,11 @@ public class SecurityConfig {
                         .hasRole("PUBLISHER")
                         .requestMatchers(HttpMethod.GET, "/r/{code}")
                         .permitAll()
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/postbacks"
+                        )
+                        .hasRole("ADVERTISER")
 
                         .anyRequest().denyAll())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)

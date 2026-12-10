@@ -6,4 +6,6 @@ public interface CampaignApi {
 
     CampaignTrackingTarget getTrackingTarget(Long campaignId);
 
+    CampaignConversionPolicy getConversionPolicy(Long campaignId);
+
 }
