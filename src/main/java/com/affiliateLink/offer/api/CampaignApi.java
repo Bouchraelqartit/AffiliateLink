@@ -8,4 +8,5 @@ public interface CampaignApi {
 
     CampaignConversionPolicy getConversionPolicy(Long campaignId);
 
+    CampaignPayoutTerms getPayoutTermsForUpdate(Long campaignId);
 }

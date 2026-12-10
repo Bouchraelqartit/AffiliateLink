@@ -10,6 +10,9 @@ import com.affiliateLink.offer.entity.PayoutModel;
 import com.affiliateLink.offer.repository.CampaignRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.affiliateLink.offer.api.CampaignPayoutModel;
+import com.affiliateLink.offer.api.CampaignPayoutTerms;
+import org.springframework.transaction.annotation.Propagation;
 
 @Service
 @Transactional(readOnly = true)
@@ -54,6 +57,33 @@ public class CampaignQueryService implements CampaignApi {
                 campaign.getOffer().getAdvertiserId(),
                 signupAllowed,
                 saleAllowed
+        );
+    }
+
+    @Override
+    @Transactional(
+            propagation = Propagation.MANDATORY,
+            readOnly = false
+    )
+    public CampaignPayoutTerms getPayoutTermsForUpdate(Long campaignId) {
+        Campaign campaign = campaignRepository
+                .findByIdForBudgetUpdate(campaignId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Campaign not found with id: " + campaignId
+                ));
+
+        CampaignPayoutModel model = switch (campaign.getPayoutModel()) {
+            case CPC -> CampaignPayoutModel.CPC;
+            case CPL -> CampaignPayoutModel.CPL;
+            case CPA_FIXED -> CampaignPayoutModel.CPA_FIXED;
+            case CPA_PERCENT -> CampaignPayoutModel.CPA_PERCENT;
+        };
+
+        return new CampaignPayoutTerms(
+                campaign.getId(),
+                campaign.getBudget(),
+                model,
+                campaign.getPayoutValue()
         );
     }
 
