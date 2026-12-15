@@ -71,9 +71,9 @@ public class Commission {
         );
         this.conversion = conversion;
 
-        if (amount == null || amount.signum() <= 0) {
+        if (amount == null || amount.signum() < 0) {
             throw new IllegalArgumentException(
-                    "Commission amount must be positive"
+                    "Commission amount must not be negative"
             );
         }
 
