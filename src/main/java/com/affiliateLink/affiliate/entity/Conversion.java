@@ -13,6 +13,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.Objects;
 
@@ -55,6 +57,14 @@ public class Conversion {
     @Column(nullable = false, length = 20, updatable = false)
     private ConversionType type;
 
+    @Column(
+            name = "sale_amount",
+            precision = 19,
+            scale = 2,
+            updatable = false
+    )
+    private BigDecimal saleAmount;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -66,6 +76,17 @@ public class Conversion {
             Long advertiserId,
             String orderId,
             ConversionType type,
+            Instant createdAt
+    ) {
+        this(click, advertiserId, orderId, type, null, createdAt);
+    }
+
+    public Conversion(
+            Click click,
+            Long advertiserId,
+            String orderId,
+            ConversionType type,
+            BigDecimal saleAmount,
             Instant createdAt
     ) {
         this.click = Objects.requireNonNull(
@@ -91,6 +112,19 @@ public class Conversion {
         this.type = Objects.requireNonNull(
                 type, "Conversion type is required"
         );
+
+        if (saleAmount != null
+                && (type != ConversionType.SALE
+                || saleAmount.signum() <= 0)) {
+            throw new IllegalArgumentException(
+                    "Sale amount must be positive and only used for SALE"
+            );
+        }
+
+        this.saleAmount = saleAmount == null
+                ? null
+                : saleAmount.setScale(2, RoundingMode.UNNECESSARY);
+
         this.createdAt = Objects.requireNonNull(
                 createdAt, "Creation time is required"
         );
@@ -114,6 +148,10 @@ public class Conversion {
 
     public ConversionType getType() {
         return type;
+    }
+
+    public BigDecimal getSaleAmount() {
+        return saleAmount;
     }
 
     public Instant getCreatedAt() {

@@ -6,6 +6,7 @@ import com.affiliateLink.affiliate.repository.ConversionRepository;
 import com.affiliateLink.auth.api.CurrentUserApi;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import com.affiliateLink.common.BusinessConflictException;
 
 @Service
 public class ConversionService {
@@ -39,7 +40,8 @@ public class ConversionService {
                     orderId,
                     request
             );
-        } catch (DataIntegrityViolationException exception) {
+        } catch (DataIntegrityViolationException
+                 | BusinessConflictException exception) {
             return conversionRepository
                     .findByAdvertiserIdAndOrderId(
                             advertiserId,
