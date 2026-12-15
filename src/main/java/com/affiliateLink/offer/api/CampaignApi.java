@@ -1,5 +1,8 @@
 package com.affiliateLink.offer.api;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 public interface CampaignApi {
 
     boolean isCampaignActive(Long campaignId);
@@ -9,4 +12,9 @@ public interface CampaignApi {
     CampaignConversionPolicy getConversionPolicy(Long campaignId);
 
     CampaignPayoutTerms getPayoutTermsForUpdate(Long campaignId);
+
+    Page<CampaignSummary> getAdvertiserCampaigns(
+            Long advertiserId,
+            Pageable pageable
+    );
 }

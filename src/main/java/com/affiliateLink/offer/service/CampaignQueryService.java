@@ -13,6 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.affiliateLink.offer.api.CampaignPayoutModel;
 import com.affiliateLink.offer.api.CampaignPayoutTerms;
 import org.springframework.transaction.annotation.Propagation;
+import com.affiliateLink.offer.api.CampaignSummary;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 
 @Service
 @Transactional(readOnly = true)
@@ -86,6 +90,22 @@ public class CampaignQueryService implements CampaignApi {
                 campaign.getPayoutValue()
         );
     }
+
+
+    @Override
+    public Page<CampaignSummary> getAdvertiserCampaigns(
+            Long advertiserId,
+            Pageable pageable
+    ) {
+        return campaignRepository
+                .findByOffer_AdvertiserId(advertiserId, pageable)
+                .map(campaign -> new CampaignSummary(
+                        campaign.getId(),
+                        campaign.getName(),
+                        campaign.getBudget()
+                ));
+    }
+
 
     private Campaign findCampaign(Long campaignId) {
         return campaignRepository.findById(campaignId)
