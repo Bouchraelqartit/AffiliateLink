@@ -91,6 +91,12 @@ public class SecurityConfig {
                                 "/api/v1/postbacks"
                         )
                         .hasRole("ADVERTISER")
+                        .requestMatchers(
+                                HttpMethod.PATCH,
+                                "/api/v1/commissions/{commissionId}/validate",
+                                "/api/v1/commissions/{commissionId}/reject"
+                        )
+                        .hasRole("ADVERTISER")
 
                         .anyRequest().denyAll())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
