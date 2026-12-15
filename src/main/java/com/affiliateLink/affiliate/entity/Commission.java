@@ -1,5 +1,6 @@
 package com.affiliateLink.affiliate.entity;
 
+import com.affiliateLink.common.BusinessConflictException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -53,6 +54,12 @@ public class Commission {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private CommissionStatus status;
+
+    @Column(name = "rejection_reason", length = 500)
+    private String rejectionReason;
+
+    @Column(name = "decided_at")
+    private Instant decidedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -119,6 +126,43 @@ public class Commission {
         );
     }
 
+    public void approve(Instant decisionTime) {
+        requirePending();
+
+        this.decidedAt = Objects.requireNonNull(
+                decisionTime, "Decision time is required"
+        );
+        this.status = CommissionStatus.VALIDEE;
+    }
+
+    public void reject(String reason, Instant decisionTime) {
+        requirePending();
+
+        if (reason == null
+                || reason.isBlank()
+                || reason.strip().length() > 500) {
+            throw new IllegalArgumentException(
+                    "A rejection reason of at most 500 characters is required"
+            );
+        }
+
+        Instant moment = Objects.requireNonNull(
+                decisionTime, "Decision time is required"
+        );
+
+        this.rejectionReason = reason.strip();
+        this.decidedAt = moment;
+        this.status = CommissionStatus.REFUSEE;
+    }
+
+    private void requirePending() {
+        if (status != CommissionStatus.EN_ATTENTE) {
+            throw new BusinessConflictException(
+                    "A decided commission cannot change status"
+            );
+        }
+    }
+
     public Long getId() {
         return id;
     }
@@ -137,6 +181,14 @@ public class Commission {
 
     public CommissionStatus getStatus() {
         return status;
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
+    public Instant getDecidedAt() {
+        return decidedAt;
     }
 
     public Instant getCreatedAt() {
