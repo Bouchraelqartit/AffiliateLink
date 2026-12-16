@@ -8,6 +8,9 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.math.BigDecimal;
 import java.util.Optional;
 
@@ -39,4 +42,28 @@ public interface CommissionRepository
     Optional<Commission> findByIdForDecision(
             @Param("commissionId") Long commissionId
     );
+
+    @Query(value = """
+            select c from Commission c
+            join fetch c.click cl join fetch cl.participation p
+            left join fetch c.conversion
+            where p.publisherId = :publisherId and (:status is null or c.status = :status)
+            """, countQuery = """
+            select count(c) from Commission c where c.click.participation.publisherId = :publisherId
+              and (:status is null or c.status = :status)
+            """)
+    Page<Commission> findPublisherHistory(@Param("publisherId") Long publisherId,
+                                         @Param("status") CommissionStatus status, Pageable pageable);
+
+    @Query(value = """
+            select c from Commission c
+            join fetch c.click cl join fetch cl.participation p
+            left join fetch c.conversion
+            where p.campaignId = :campaignId and (:status is null or c.status = :status)
+            """, countQuery = """
+            select count(c) from Commission c where c.click.participation.campaignId = :campaignId
+              and (:status is null or c.status = :status)
+            """)
+    Page<Commission> findCampaignHistory(@Param("campaignId") Long campaignId,
+                                        @Param("status") CommissionStatus status, Pageable pageable);
 }

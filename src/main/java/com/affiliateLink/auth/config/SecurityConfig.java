@@ -98,6 +98,14 @@ public class SecurityConfig {
                         )
                         .hasRole("ADVERTISER")
 
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/publishers/me/performances",
+                                "/api/v1/publishers/me/commissions").hasRole("PUBLISHER")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/advertisers/me/performances",
+                                "/api/v1/advertisers/me/campaigns/{campaignId}/performances",
+                                "/api/v1/advertisers/me/campaigns/{campaignId}/commissions")
+                                .hasRole("ADVERTISER")
                         .anyRequest().denyAll())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();

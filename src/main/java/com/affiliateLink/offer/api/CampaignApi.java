@@ -5,6 +5,8 @@ import org.springframework.data.domain.Pageable;
 
 public interface CampaignApi {
 
+    CampaignSummary getCampaignSummary(Long campaignId);
+
     boolean isCampaignActive(Long campaignId);
 
     CampaignTrackingTarget getTrackingTarget(Long campaignId);

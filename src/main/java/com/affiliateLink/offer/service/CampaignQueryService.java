@@ -107,6 +107,12 @@ public class CampaignQueryService implements CampaignApi {
     }
 
 
+    @Override
+    public CampaignSummary getCampaignSummary(Long campaignId) {
+        Campaign campaign = findCampaign(campaignId);
+        return new CampaignSummary(campaign.getId(), campaign.getName(), campaign.getBudget());
+    }
+
     private Campaign findCampaign(Long campaignId) {
         return campaignRepository.findById(campaignId)
                 .orElseThrow(() -> new ResourceNotFoundException(
