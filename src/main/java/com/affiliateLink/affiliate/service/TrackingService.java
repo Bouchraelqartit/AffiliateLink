@@ -61,6 +61,15 @@ public class TrackingService {
     }
 
     public URI track(String code, String ipAddress) {
+        Long campaignId = participationRepository.findCampaignIdByCode(code)
+                .orElseThrow(() -> new ResourceNotFoundException("Affiliate link not found or inactive"));
+        // Every writer locks the campaign before locking a participation.
+        try {
+            campaignApi.getActivePayoutTermsForUpdate(campaignId);
+        } catch (BusinessConflictException exception) {
+            throw new ResourceNotFoundException("The campaign is not active");
+        }
+
         Participation participation = participationRepository
                 .findByCodeForTracking(code)
                 .filter(Participation::isActive)

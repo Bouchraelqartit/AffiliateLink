@@ -24,6 +24,7 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
             Pageable pageable
     );
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<Campaign> findByOffer_IdAndStatus(
             Long offerId,
             CampaignStatus status
@@ -39,4 +40,13 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     Optional<Campaign> findByIdForBudgetUpdate(
             @Param("campaignId") Long campaignId
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select c from Campaign c
+            where c.offer.id in (select o.id from Offer o where o.advertiserId = :advertiserId)
+              and c.status = :status order by c.id
+            """)
+    List<Campaign> findAdvertiserCampaignsForUpdate(@Param("advertiserId") Long advertiserId,
+                                                  @Param("status") CampaignStatus status);
 }

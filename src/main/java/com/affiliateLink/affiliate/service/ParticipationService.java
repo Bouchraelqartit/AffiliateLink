@@ -50,11 +50,8 @@ public class ParticipationService {
             );
         }
 
-        if (!campaignApi.isCampaignActive(campaignId)) {
-            throw new BusinessConflictException(
-                    "The campaign is not ACTIVE"
-            );
-        }
+        // The campaign stays locked until the participation is committed.
+        campaignApi.getActivePayoutTermsForUpdate(campaignId);
 
         if (participationRepository.existsByPublisherIdAndCampaignId(publisherId, campaignId)) {
             throw new BusinessConflictException(

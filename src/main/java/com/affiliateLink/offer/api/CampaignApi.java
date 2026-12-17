@@ -15,6 +15,8 @@ public interface CampaignApi {
 
     CampaignPayoutTerms getPayoutTermsForUpdate(Long campaignId);
 
+    CampaignPayoutTerms getActivePayoutTermsForUpdate(Long campaignId);
+
     Page<CampaignSummary> getAdvertiserCampaigns(
             Long advertiserId,
             Pageable pageable

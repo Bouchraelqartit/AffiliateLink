@@ -1,6 +1,8 @@
 package com.affiliateLink.offer.service;
 
 import com.affiliateLink.common.ResourceNotFoundException;
+import com.affiliateLink.common.BusinessConflictException;
+import com.affiliateLink.profile.api.ProfileApi;
 import com.affiliateLink.offer.api.CampaignApi;
 import com.affiliateLink.offer.api.CampaignConversionPolicy;
 import com.affiliateLink.offer.api.CampaignTrackingTarget;
@@ -24,15 +26,18 @@ public class CampaignQueryService implements CampaignApi {
 
     private final CampaignRepository campaignRepository;
 
-    public CampaignQueryService(CampaignRepository campaignRepository) {
+    private final ProfileApi profileApi;
+
+    public CampaignQueryService(CampaignRepository campaignRepository, ProfileApi profileApi) {
         this.campaignRepository = campaignRepository;
+        this.profileApi = profileApi;
     }
 
     @Override
     public boolean isCampaignActive(Long campaignId) {
         Campaign campaign = findCampaign(campaignId);
 
-        return campaign.getStatus() == CampaignStatus.ACTIVE;
+        return spendAllowed(campaign);
     }
 
     @Override
@@ -42,7 +47,7 @@ public class CampaignQueryService implements CampaignApi {
         return new CampaignTrackingTarget(
                 campaign.getId(),
                 campaign.getOffer().getLandingUrl(),
-                campaign.getStatus() == CampaignStatus.ACTIVE
+                spendAllowed(campaign)
         );
     }
 
@@ -76,19 +81,28 @@ public class CampaignQueryService implements CampaignApi {
                         "Campaign not found with id: " + campaignId
                 ));
 
-        CampaignPayoutModel model = switch (campaign.getPayoutModel()) {
-            case CPC -> CampaignPayoutModel.CPC;
-            case CPL -> CampaignPayoutModel.CPL;
-            case CPA_FIXED -> CampaignPayoutModel.CPA_FIXED;
-            case CPA_PERCENT -> CampaignPayoutModel.CPA_PERCENT;
-        };
+        return payoutTerms(campaign);
+    }
 
-        return new CampaignPayoutTerms(
-                campaign.getId(),
-                campaign.getBudget(),
-                model,
-                campaign.getPayoutValue()
-        );
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, readOnly = false)
+    public CampaignPayoutTerms getActivePayoutTermsForUpdate(Long campaignId) {
+        Campaign campaign = campaignRepository.findByIdForBudgetUpdate(campaignId)
+                .orElseThrow(() -> new ResourceNotFoundException("Campaign not found with id: " + campaignId));
+        if (!spendAllowed(campaign)) {
+            throw new BusinessConflictException("The campaign or its advertiser is not ACTIVE");
+        }
+        return payoutTerms(campaign);
+    }
+
+    private boolean spendAllowed(Campaign campaign) {
+        return campaign.getStatus() == CampaignStatus.ACTIVE
+                && profileApi.isAdvertiserActive(campaign.getOffer().getAdvertiserId());
+    }
+
+    private CampaignPayoutTerms payoutTerms(Campaign campaign) {
+        CampaignPayoutModel model = CampaignPayoutModel.valueOf(campaign.getPayoutModel().name());
+        return new CampaignPayoutTerms(campaign.getId(), campaign.getBudget(), model, campaign.getPayoutValue());
     }
 
 

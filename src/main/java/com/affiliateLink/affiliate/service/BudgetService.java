@@ -37,7 +37,7 @@ public class BudgetService {
             Long campaignId
     ) {
         CampaignPayoutTerms terms =
-                campaignApi.getPayoutTermsForUpdate(campaignId);
+                campaignApi.getActivePayoutTermsForUpdate(campaignId);
 
         if (terms.payoutModel() != CampaignPayoutModel.CPC) {
             return Optional.empty();
@@ -54,7 +54,7 @@ public class BudgetService {
             BigDecimal saleAmount
     ) {
         CampaignPayoutTerms terms =
-                campaignApi.getPayoutTermsForUpdate(campaignId);
+                campaignApi.getActivePayoutTermsForUpdate(campaignId);
 
         boolean compatible = switch (terms.payoutModel()) {
             case CPC -> false;

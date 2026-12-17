@@ -64,6 +64,10 @@ public class Participation {
         this.createdAt = Instant.now();
     }
 
+    public void deactivate() {
+        this.active = false;
+    }
+
     public Long getId() {
         return id;
     }

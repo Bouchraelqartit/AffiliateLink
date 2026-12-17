@@ -4,6 +4,7 @@ import com.affiliateLink.affiliate.entity.Participation;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -22,4 +23,11 @@ public interface ParticipationRepository
     Optional<Participation> findByCodeForTracking(
             @Param("code") String code
     );
+
+    @Query("select p.campaignId from Participation p where p.code = :code and p.active = true")
+    Optional<Long> findCampaignIdByCode(@Param("code") String code);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Participation p set p.active = false where p.campaignId = :campaignId and p.active = true")
+    int deactivateByCampaignId(@Param("campaignId") Long campaignId);
 }
