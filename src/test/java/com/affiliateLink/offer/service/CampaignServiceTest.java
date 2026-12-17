@@ -11,6 +11,12 @@ import com.affiliateLink.offer.repository.CampaignRepository;
 import com.affiliateLink.offer.repository.OfferRepository;
 import com.affiliateLink.profile.api.ProfileApi;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.context.ApplicationEventPublisher;
+import com.affiliateLink.offer.api.CampaignStopped;
+import org.springframework.test.util.ReflectionTestUtils;
+import java.time.Clock;
+import java.time.Instant;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -36,6 +42,12 @@ class CampaignServiceTest {
     @Mock CampaignMapper campaignMapper;
     @Mock ProfileApi profileApi;
     @Mock CurrentUserApi currentUser;
+    @Mock ApplicationEventPublisher eventPublisher;
+    @Mock Clock clock;
+
+    @BeforeEach void eventClock() {
+        lenient().when(clock.instant()).thenReturn(Instant.parse("2026-12-16T10:00:00Z"));
+    }
 
     @InjectMocks CampaignService service;
 
@@ -145,7 +157,7 @@ class CampaignServiceTest {
         when(profileApi.isAdvertiserActive(10L)).thenReturn(true);
         when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         Campaign campaign = campaign();
-        when(campaignRepository.findById(1L)).thenReturn(Optional.of(campaign));
+        when(campaignRepository.findByIdForBudgetUpdate(1L)).thenReturn(Optional.of(campaign));
 
         assertThatThrownBy(() -> service.updateStatus(1L, requested))
                 .isInstanceOf(InvalidStatusTransitionException.class);
@@ -157,7 +169,7 @@ class CampaignServiceTest {
     void shouldRejectReturnToDraft() {
         when(profileApi.isAdvertiserActive(10L)).thenReturn(true);
         when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
-        when(campaignRepository.findById(1L))
+        when(campaignRepository.findByIdForBudgetUpdate(1L))
                 .thenReturn(Optional.of(campaign()));
 
         assertThatThrownBy(() -> service.updateStatus(1L, CampaignStatus.DRAFT))
@@ -171,7 +183,7 @@ class CampaignServiceTest {
         Campaign campaign = campaign();
         campaign.activate();
 
-        when(campaignRepository.findById(1L)).thenReturn(Optional.of(campaign));
+        when(campaignRepository.findByIdForBudgetUpdate(1L)).thenReturn(Optional.of(campaign));
 
         service.updateStatus(1L, CampaignStatus.PAUSED);
 
@@ -185,7 +197,7 @@ class CampaignServiceTest {
         Campaign campaign = campaign();
         campaign.activate();
 
-        when(campaignRepository.findById(1L)).thenReturn(Optional.of(campaign));
+        when(campaignRepository.findByIdForBudgetUpdate(1L)).thenReturn(Optional.of(campaign));
 
         service.updateStatus(1L, CampaignStatus.ENDED);
 
@@ -200,7 +212,7 @@ class CampaignServiceTest {
         campaign.activate();
         campaign.pause();
 
-        when(campaignRepository.findById(1L)).thenReturn(Optional.of(campaign));
+        when(campaignRepository.findByIdForBudgetUpdate(1L)).thenReturn(Optional.of(campaign));
 
         service.updateStatus(1L, CampaignStatus.ENDED);
 
@@ -214,7 +226,7 @@ class CampaignServiceTest {
         first.activate();
         second.activate();
 
-        when(campaignRepository.findByOffer_AdvertiserIdAndStatus(
+        when(campaignRepository.findAdvertiserCampaignsForUpdate(
                 10L, CampaignStatus.ACTIVE))
                 .thenReturn(List.of(first, second));
 
@@ -226,13 +238,13 @@ class CampaignServiceTest {
 
     @Test
     void shouldDoNothingWhenNoActiveCampaignsExist() {
-        when(campaignRepository.findByOffer_AdvertiserIdAndStatus(
+        when(campaignRepository.findAdvertiserCampaignsForUpdate(
                 10L, CampaignStatus.ACTIVE))
                 .thenReturn(List.of());
 
         service.pauseActiveCampaignsForAdvertiser(10L);
 
-        verify(campaignRepository).findByOffer_AdvertiserIdAndStatus(
+        verify(campaignRepository).findAdvertiserCampaignsForUpdate(
                 10L, CampaignStatus.ACTIVE);
     }
 
@@ -253,7 +265,7 @@ class CampaignServiceTest {
         when(currentUser.requireAdvertiserProfileId()).thenReturn(20L);
         Campaign campaign = campaign();
         campaign.activate();
-        when(campaignRepository.findById(1L)).thenReturn(Optional.of(campaign));
+        when(campaignRepository.findByIdForBudgetUpdate(1L)).thenReturn(Optional.of(campaign));
 
         assertThatThrownBy(() -> service.updateStatus(1L, CampaignStatus.PAUSED))
                 .isInstanceOf(AccessDeniedException.class);
@@ -267,7 +279,7 @@ class CampaignServiceTest {
         when(currentUser.requireAdvertiserProfileId()).thenReturn(10L);
         Campaign campaign = campaign();
         campaign.activate();
-        when(campaignRepository.findById(1L)).thenReturn(Optional.of(campaign));
+        when(campaignRepository.findByIdForBudgetUpdate(1L)).thenReturn(Optional.of(campaign));
         when(profileApi.isAdvertiserActive(10L)).thenReturn(false);
 
         assertThatThrownBy(() -> service.updateStatus(1L, CampaignStatus.PAUSED))
@@ -303,4 +315,24 @@ class CampaignServiceTest {
         verify(campaignRepository, never()).findByStatus(any());
     }
 
+
+    @Test
+    void budgetExhaustionPausesCampaignAndPublishesPublicEvent() {
+        Campaign c = campaign(); c.activate();
+        ReflectionTestUtils.setField(c, "id", 4L);
+        when(campaignRepository.findByIdForBudgetUpdate(4L)).thenReturn(Optional.of(c));
+        service.pauseForExhaustedBudget(4L);
+        assertThat(c.getStatus()).isEqualTo(CampaignStatus.PAUSED);
+        verify(eventPublisher).publishEvent(argThat((Object e) -> e instanceof CampaignStopped stopped
+                && stopped.campaignId().equals(4L) && stopped.status().equals("PAUSED")));
+    }
+
+    @Test
+    void repeatedExhaustionDoesNotReviveAnEndedCampaign() {
+        Campaign c = campaign(); c.activate(); c.end();
+        ReflectionTestUtils.setField(c, "id", 4L);
+        when(campaignRepository.findByIdForBudgetUpdate(4L)).thenReturn(Optional.of(c));
+        service.pauseForExhaustedBudget(4L);
+        assertThat(c.getStatus()).isEqualTo(CampaignStatus.ENDED);
+    }
 }

@@ -3,10 +3,8 @@ package com.affiliateLink.affiliate.security;
 import com.affiliateLink.auth.api.CurrentUserApi;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-@Component
 public class PostbackRateLimitInterceptor implements HandlerInterceptor {
     private final CurrentUserApi currentUser;
     private final PostbackRateLimiter limiter;
