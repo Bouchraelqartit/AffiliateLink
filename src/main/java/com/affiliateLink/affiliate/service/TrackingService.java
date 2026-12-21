@@ -7,20 +7,22 @@ import com.affiliateLink.affiliate.repository.ClickRepository;
 import com.affiliateLink.affiliate.repository.CommissionRepository;
 import com.affiliateLink.affiliate.repository.ParticipationRepository;
 import com.affiliateLink.affiliate.security.IpHasher;
+import com.affiliateLink.common.AfterCommit;
 import com.affiliateLink.common.BusinessConflictException;
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.common.event.BudgetEpuise;
 import com.affiliateLink.offer.api.CampaignApi;
 import com.affiliateLink.offer.api.CampaignTrackingTarget;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.UriComponentsBuilder;
-
+import com.affiliateLink.affiliate.config.AffiliateProperties;
 import java.net.URI;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -28,8 +30,9 @@ import java.util.Optional;
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class TrackingService {
 
-    private static final Duration DEDUP_WINDOW =
-            Duration.ofMinutes(10);
+    private static final Logger log = LoggerFactory.getLogger(TrackingService.class);
+
+    private final AffiliateProperties properties;
 
     private final ParticipationRepository participationRepository;
     private final ClickRepository clickRepository;
@@ -48,7 +51,8 @@ public class TrackingService {
             Clock clock,
             BudgetService budgetService,
             CommissionRepository commissionRepository,
-            ApplicationEventPublisher eventPublisher
+            ApplicationEventPublisher eventPublisher,
+            AffiliateProperties properties
     ) {
         this.participationRepository = participationRepository;
         this.clickRepository = clickRepository;
@@ -58,6 +62,7 @@ public class TrackingService {
         this.budgetService = budgetService;
         this.commissionRepository = commissionRepository;
         this.eventPublisher = eventPublisher;
+        this.properties = properties;
     }
 
     public URI track(String code, String ipAddress) {
@@ -92,7 +97,7 @@ public class TrackingService {
 
         String ipHash = ipHasher.hash(ipAddress);
         Instant now = clock.instant();
-        Instant cutoff = now.minus(DEDUP_WINDOW);
+        Instant cutoff = now.minus(properties.billableClickDelay());
 
         boolean recentBillableClick = clickRepository
                 .existsByParticipation_IdAndIpHashAndBillableTrueAndCreatedAtAfter(
@@ -111,6 +116,12 @@ public class TrackingService {
         Click savedClick = clickRepository.saveAndFlush(click);
 
         registerCpcCommission(savedClick, now);
+
+        boolean billable = savedClick.isBillable();
+        AfterCommit.run(() -> log.atInfo()
+                .addKeyValue("event", "click_recorded")
+                .addKeyValue("facturable", billable)
+                .log("Click recorded"));
 
         return UriComponentsBuilder.fromUri(landingUri)
                 .replaceQueryParam(
@@ -155,6 +166,10 @@ public class TrackingService {
         );
 
         commissionRepository.saveAndFlush(commission);
+        AfterCommit.run(() -> log.atInfo()
+                .addKeyValue("event", "commission_created")
+                .addKeyValue("modele", "CPC")
+                .log("Commission created"));
 
         if (reservation.exhausted()) {
             eventPublisher.publishEvent(new BudgetEpuise(

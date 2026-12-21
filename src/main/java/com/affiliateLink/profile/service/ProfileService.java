@@ -97,7 +97,7 @@ public class ProfileService implements ProfileApi {
 
         if (oldStatus == ProfileStatus.ACTIVE && newStatus == ProfileStatus.SUSPENDED) {
             eventPublisher.publishEvent(new ProfileSuspended(profile.getId()));
-            log.info("Profile suspended; suspension event published for profileId={}", profile.getId());
+            log.info("Profile suspended; suspension event published");
         }
     }
 

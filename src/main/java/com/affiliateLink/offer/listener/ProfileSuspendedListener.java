@@ -20,7 +20,7 @@ public class ProfileSuspendedListener {
 
     @ApplicationModuleListener
     public void on(ProfileSuspended event) {
-        log.info("Received ProfileSuspended event: profileId={}", event.profileId());
+        log.info("Received advertiser suspension event");
         campaignService.pauseActiveCampaignsForAdvertiser(event.profileId());
     }
 }

@@ -1,5 +1,6 @@
 package com.affiliateLink.affiliate.service;
 
+import com.affiliateLink.affiliate.config.AffiliateProperties;
 import com.affiliateLink.affiliate.dto.PostbackRequest;
 import com.affiliateLink.affiliate.entity.*;
 import com.affiliateLink.affiliate.mapper.ConversionMapper;
@@ -26,7 +27,17 @@ import static org.mockito.Mockito.*;
 class ConversionRegistrationServiceTest {
     @Mock ConversionRepository conversions; @Mock ClickRepository clicks; @Mock CampaignApi api;
     @Mock BudgetService budget; @Mock CommissionRepository commissions; @Mock ApplicationEventPublisher events;
-    private ConversionRegistrationService service(){return new ConversionRegistrationService(conversions,clicks,api,Mappers.getMapper(ConversionMapper.class),CLOCK,budget,commissions,events);}
+    private ConversionRegistrationService service() {
+        var properties = new AffiliateProperties(
+                Duration.ofDays(30),
+                Duration.ofMinutes(10),
+                new AffiliateProperties.Postback(60)
+        );
+        return new ConversionRegistrationService(
+            conversions, clicks, api, Mappers.getMapper(ConversionMapper.class),
+            CLOCK, budget, commissions, events, properties
+        );
+    }
     private PostbackRequest request(Click c){return new PostbackRequest(c.getId(),"CMD-1001",ConversionType.SALE,null);}
     private void owned(Click c){when(clicks.findById(c.getId())).thenReturn(Optional.of(c));when(api.getConversionPolicy(4L)).thenReturn(new CampaignConversionPolicy(4L,15L,false,true));}
     private void save(){when(budget.reserveForConversion(4L,ConversionType.SALE,null)).thenReturn(new BudgetReservation(4L,new BigDecimal("50"),BigDecimal.ZERO,true));when(conversions.saveAndFlush(any())).thenAnswer(i -> {Conversion c=i.getArgument(0);ReflectionTestUtils.setField(c,"id",1L);return c;});}

@@ -8,20 +8,16 @@ import com.affiliateLink.affiliate.mapper.ConversionMapper;
 import com.affiliateLink.affiliate.repository.ClickRepository;
 import com.affiliateLink.affiliate.repository.CommissionRepository;
 import com.affiliateLink.affiliate.repository.ConversionRepository;
-import com.affiliateLink.common.BusinessConflictException;
-import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.common.event.BudgetEpuise;
 import com.affiliateLink.offer.api.CampaignApi;
 import com.affiliateLink.offer.api.CampaignConversionPolicy;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.affiliateLink.affiliate.config.AffiliateProperties;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
@@ -29,8 +25,7 @@ import java.util.Optional;
 @Service
 public class ConversionRegistrationService {
 
-    private static final Duration ATTRIBUTION_WINDOW =
-            Duration.ofDays(30);
+    private final AffiliateProperties properties;
 
     private final ConversionRepository conversionRepository;
     private final ClickRepository clickRepository;
@@ -49,7 +44,8 @@ public class ConversionRegistrationService {
             Clock clock,
             BudgetService budgetService,
             CommissionRepository commissionRepository,
-            ApplicationEventPublisher eventPublisher
+            ApplicationEventPublisher eventPublisher,
+            AffiliateProperties properties
     ) {
         this.conversionRepository = conversionRepository;
         this.clickRepository = clickRepository;
@@ -59,6 +55,7 @@ public class ConversionRegistrationService {
         this.budgetService = budgetService;
         this.commissionRepository = commissionRepository;
         this.eventPublisher = eventPublisher;
+        this.properties = properties;
     }
 
     @Transactional(
@@ -86,9 +83,7 @@ public class ConversionRegistrationService {
 
         // Étapes 7–8 : retrouver le clic.
         Click click = clickRepository.findById(request.clickId())
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Click not found"
-                ));
+                .orElseThrow(PostbackRejection.UnknownClick::new);
 
         Long campaignId =
                 click.getParticipation().getCampaignId();
@@ -98,18 +93,17 @@ public class ConversionRegistrationService {
                 campaignApi.getConversionPolicy(campaignId);
 
         if (!Objects.equals(policy.advertiserId(), advertiserId)) {
-            throw new AccessDeniedException(
-                    "The click does not belong to your campaigns"
-            );
+            throw new PostbackRejection.OtherAdvertiser();
         }
 
-        // Étape 10 : vérifier les trente jours.
+        // Étape 10 : vérifier la fenêtre d’attribution.
         Instant now = clock.instant();
 
         if (click.getCreatedAt()
-                .plus(ATTRIBUTION_WINDOW)
+                .plus(properties.attributionWindow())
                 .isBefore(now)) {
-            throw new BusinessConflictException(
+            throw new PostbackRejection.Conflict(
+                    PostbackRejection.Reason.FENETRE_DEPASSEE,
                     "The click attribution window has expired"
             );
         }
@@ -121,7 +115,8 @@ public class ConversionRegistrationService {
         };
 
         if (!allowed) {
-            throw new BusinessConflictException(
+            throw new PostbackRejection.Conflict(
+                    PostbackRejection.Reason.TYPE_INCOMPATIBLE,
                     "Conversion type is not compatible with the campaign"
             );
         }

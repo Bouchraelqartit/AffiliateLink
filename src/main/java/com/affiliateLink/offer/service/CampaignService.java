@@ -1,6 +1,7 @@
 package com.affiliateLink.offer.service;
 
 import com.affiliateLink.auth.api.CurrentUserApi;
+import com.affiliateLink.common.AfterCommit;
 import com.affiliateLink.common.BusinessConflictException;
 import com.affiliateLink.common.InvalidStatusTransitionException;
 import com.affiliateLink.common.ResourceNotFoundException;
@@ -153,15 +154,25 @@ public class CampaignService {
         for (Campaign campaign : activeCampaigns) {
             campaign.pause();
             publishStopped(campaign);
-            log.info("Campaign paused after advertiser suspension: campaignId={}", campaign.getId());
+            logAutomaticPause("advertiser_suspendu");
         }
     }
 
     public void pauseForExhaustedBudget(Long campaignId) {
         Campaign campaign = campaignRepository.findByIdForBudgetUpdate(campaignId)
                 .orElseThrow(() -> new ResourceNotFoundException("Campaign not found with id: " + campaignId));
-        if (campaign.getStatus() == CampaignStatus.ACTIVE) campaign.pause();
+        if (campaign.getStatus() == CampaignStatus.ACTIVE) {
+            campaign.pause();
+            logAutomaticPause("budget_epuise");
+        }
         if (campaign.getStatus() != CampaignStatus.ACTIVE) publishStopped(campaign);
+    }
+
+    private void logAutomaticPause(String cause) {
+        AfterCommit.run(() -> log.atInfo()
+                .addKeyValue("event", "campaign_paused")
+                .addKeyValue("cause", cause)
+                .log("Campaign paused automatically"));
     }
 
     private void publishStopped(Campaign campaign) {

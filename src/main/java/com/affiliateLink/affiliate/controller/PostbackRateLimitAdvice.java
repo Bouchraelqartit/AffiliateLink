@@ -2,6 +2,8 @@ package com.affiliateLink.affiliate.controller;
 
 import com.affiliateLink.affiliate.security.PostbackRateLimitException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -15,9 +17,18 @@ import java.net.URI;
 
 @RestControllerAdvice(assignableTypes = PostbackController.class)
 public class PostbackRateLimitAdvice {
+
+    private static final Logger log = LoggerFactory.getLogger(PostbackRateLimitAdvice.class);
     @ExceptionHandler(PostbackRateLimitException.class)
     public ResponseEntity<ProblemDetail> tooManyRequests(PostbackRateLimitException exception,
                                                         HttpServletRequest request) {
+        log.atWarn()
+                .addKeyValue("event", "postback")
+                .addKeyValue("resultat", "refuse")
+                .addKeyValue("raison", "LIMITE_POSTBACKS")
+                .addKeyValue("retryAfterSeconds", exception.getRetryAfterSeconds())
+                .log("Postback rate limited");
+
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.TOO_MANY_REQUESTS, exception.getMessage());
         problem.setInstance(URI.create(request.getRequestURI()));

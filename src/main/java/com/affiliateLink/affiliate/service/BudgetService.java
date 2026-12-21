@@ -64,7 +64,8 @@ public class BudgetService {
         };
 
         if (!compatible) {
-            throw new BusinessConflictException(
+            throw new PostbackRejection.Conflict(
+                    PostbackRejection.Reason.TYPE_INCOMPATIBLE,
                     "Conversion type is not compatible with the campaign"
             );
         }
@@ -114,7 +115,8 @@ public class BudgetService {
                 terms.budget().subtract(committed);
 
         if (available.compareTo(amount) < 0) {
-            throw new BusinessConflictException(
+            throw new PostbackRejection.Conflict(
+                    PostbackRejection.Reason.BUDGET_EPUISE,
                     "Campaign budget is insufficient"
             );
         }

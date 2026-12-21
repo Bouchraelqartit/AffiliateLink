@@ -1,6 +1,7 @@
 package com.affiliateLink.affiliate.security;
 
-import org.springframework.beans.factory.annotation.Value;
+import com.affiliateLink.affiliate.config.AffiliateProperties;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -17,8 +18,12 @@ public class PostbackRateLimiter {
     private final Clock clock;
     private final int maximum;
 
-    public PostbackRateLimiter(Clock clock,
-            @Value("${app.affiliate.postback.max-per-minute:60}") int maximum) {
+    @Autowired
+    public PostbackRateLimiter(Clock clock, AffiliateProperties properties) {
+        this(clock, properties.postback().maxPerMinute());
+    }
+
+    public PostbackRateLimiter(Clock clock, int maximum) {
         if (maximum < 1) throw new IllegalArgumentException("Postback limit must be positive");
         this.clock = clock;
         this.maximum = maximum;

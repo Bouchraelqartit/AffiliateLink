@@ -1,5 +1,6 @@
 package com.affiliateLink.affiliate.service;
 
+import com.affiliateLink.affiliate.config.AffiliateProperties;
 import com.affiliateLink.affiliate.entity.*;
 import com.affiliateLink.affiliate.repository.*;
 import com.affiliateLink.affiliate.security.IpHasher;
@@ -13,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.*;
 import static com.affiliateLink.affiliate.TestFixtures.*;
 import static org.assertj.core.api.Assertions.*;
@@ -23,7 +25,17 @@ class TrackingServiceTest {
     @Mock ParticipationRepository parts; @Mock ClickRepository clicks; @Mock CampaignApi api;
     @Mock IpHasher hasher; @Mock BudgetService budget; @Mock CommissionRepository commissions;
     @Mock ApplicationEventPublisher events;
-    private TrackingService service(){return new TrackingService(parts,clicks,api,hasher,CLOCK,budget,commissions,events);}
+    private TrackingService service() {
+        var properties = new AffiliateProperties(
+                Duration.ofDays(30),
+                Duration.ofMinutes(10),
+                new AffiliateProperties.Postback(60)
+        );
+        return new TrackingService(
+            parts, clicks, api, hasher, CLOCK,
+            budget, commissions, events, properties
+        );
+    }
     private void link(){
         when(parts.findCampaignIdByCode("code")).thenReturn(Optional.of(4L));
         when(parts.findByCodeForTracking("code")).thenReturn(Optional.of(participation()));
