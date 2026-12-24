@@ -1,5 +1,6 @@
 package com.affiliateLink.affiliate.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.affiliateLink.affiliate.config.AffiliateProperties;
 import com.affiliateLink.affiliate.entity.*;
 import com.affiliateLink.affiliate.repository.*;
@@ -33,7 +34,7 @@ class TrackingServiceTest {
         );
         return new TrackingService(
             parts, clicks, api, hasher, CLOCK,
-            budget, commissions, events, properties
+            budget, commissions, events, properties, new SimpleMeterRegistry()
         );
     }
     private void link(){

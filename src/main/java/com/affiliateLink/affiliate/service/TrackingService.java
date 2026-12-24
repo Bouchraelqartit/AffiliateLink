@@ -1,5 +1,7 @@
 package com.affiliateLink.affiliate.service;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import com.affiliateLink.affiliate.entity.Click;
 import com.affiliateLink.affiliate.entity.Commission;
 import com.affiliateLink.affiliate.entity.Participation;
@@ -42,6 +44,8 @@ public class TrackingService {
     private final BudgetService budgetService;
     private final CommissionRepository commissionRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final Counter billableClicks;
+    private final Counter nonBillableClicks;
 
     public TrackingService(
             ParticipationRepository participationRepository,
@@ -52,7 +56,8 @@ public class TrackingService {
             BudgetService budgetService,
             CommissionRepository commissionRepository,
             ApplicationEventPublisher eventPublisher,
-            AffiliateProperties properties
+            AffiliateProperties properties,
+            MeterRegistry meterRegistry
     ) {
         this.participationRepository = participationRepository;
         this.clickRepository = clickRepository;
@@ -62,6 +67,8 @@ public class TrackingService {
         this.budgetService = budgetService;
         this.commissionRepository = commissionRepository;
         this.eventPublisher = eventPublisher;
+        this.billableClicks = meterRegistry.counter("affiliate.clics", "facturable", "true");
+        this.nonBillableClicks = meterRegistry.counter("affiliate.clics", "facturable", "false");
         this.properties = properties;
     }
 
@@ -116,6 +123,9 @@ public class TrackingService {
         Click savedClick = clickRepository.saveAndFlush(click);
 
         registerCpcCommission(savedClick, now);
+
+        AfterCommit.run(() ->
+                (savedClick.isBillable() ? billableClicks : nonBillableClicks).increment());
 
         boolean billable = savedClick.isBillable();
         AfterCommit.run(() -> log.atInfo()
