@@ -1,0 +1,8 @@
+services:
+  lgtm:
+    environment:
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /otel-lgtm/grafana/conf/provisioning/dashboards/affiliatelink/affiliatelink.json
+    volumes:
+      - ./observability/grafana/dashboards/affiliatelink.json:/otel-lgtm/grafana/conf/provisioning/dashboards/affiliatelink/affiliatelink.json:ro
+      - ./observability/grafana/provisioning/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/affiliatelink.yaml:ro
+      - ./observability/grafana/provisioning/datasources.yaml:/otel-lgtm/grafana/conf/provisioning/datasources/affiliatelink.yaml:ro

@@ -1,0 +1,288 @@
+{
+  "uid": "affiliatelink-us3",
+  "title": "AffiliateLink · Observabilité",
+  "version": 1,
+  "schemaVersion": 39,
+  "editable": false,
+  "timezone": "browser",
+  "refresh": "10s",
+  "tags": [
+    "affiliatelink",
+    "us3"
+  ],
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Clics, commissions et décisions",
+      "description": "Compteurs cumulés de la JVM en cours. Les valeurs correspondent à Actuator après le prochain export OTLP.",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 11
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "affiliatelink-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (facturable) (affiliate_clics_total{application=\"affiliatelink\"})",
+          "legendFormat": "Clics · facturable={{facturable}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "affiliatelink-prometheus"
+          },
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (modele) (affiliate_commissions_total{application=\"affiliatelink\"})",
+          "legendFormat": "Commissions · {{modele}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "affiliatelink-prometheus"
+          },
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (decision) (affiliate_commissions_decisions_total{application=\"affiliatelink\"})",
+          "legendFormat": "Décisions · {{decision}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "affiliatelink-prometheus"
+          },
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Postbacks reçus",
+      "description": "Nombre cumulé de traitements par résultat et motif. Les requêtes 429 sont comptées dans le panneau Limites et pauses.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 11
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "affiliatelink-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (resultat, raison) (affiliate_postbacks_seconds_count{application=\"affiliatelink\"}) or sum by (resultat, raison) (histogram_count(affiliate_postbacks_seconds{application=\"affiliatelink\"}))",
+          "legendFormat": "{{resultat}} · {{raison}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "affiliatelink-prometheus"
+          },
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Durée des postbacks",
+      "description": "Moyenne cumulée et p95 sur la fenêtre glissante. Les durées sont exprimées en secondes. Le p95 apparaît après plusieurs exports et des requêtes.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 12,
+        "h": 11
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "affiliatelink-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(affiliate_postbacks_seconds_sum{application=\"affiliatelink\"}) or sum(histogram_sum(affiliate_postbacks_seconds{application=\"affiliatelink\"}))) / (sum(affiliate_postbacks_seconds_count{application=\"affiliatelink\"}) or sum(histogram_count(affiliate_postbacks_seconds{application=\"affiliatelink\"})))",
+          "legendFormat": "Moyenne",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "affiliatelink-prometheus"
+          },
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(affiliate_postbacks_seconds_bucket{application=\"affiliatelink\"}[$__rate_interval]))) or histogram_quantile(0.95, sum(rate(affiliate_postbacks_seconds{application=\"affiliatelink\"}[$__rate_interval])))",
+          "legendFormat": "p95",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "affiliatelink-prometheus"
+          },
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Limites et pauses automatiques",
+      "description": "Compteurs cumulés des réponses 429 et des pauses de campagnes par cause.",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 11,
+        "w": 12,
+        "h": 11
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "affiliatelink-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(affiliate_postbacks_limites_total{application=\"affiliatelink\"})",
+          "legendFormat": "Postbacks · HTTP 429",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "affiliatelink-prometheus"
+          },
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (cause) (affiliate_campagnes_pauses_total{application=\"affiliatelink\"})",
+          "legendFormat": "Pauses · {{cause}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "affiliatelink-prometheus"
+          },
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto"
+      }
+    }
+  ],
+  "links": [
+    {
+      "title": "Explorer les traces et les logs",
+      "type": "link",
+      "url": "/explore",
+      "targetBlank": true
+    }
+  ]
+}
