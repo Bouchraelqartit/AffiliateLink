@@ -1,0 +1,30 @@
+name: affiliatelink-ci
+
+services:
+  jenkins:
+    container_name: jenkins
+    image: affiliatelink-jenkins:2.580.3
+    build:
+      context: .
+      dockerfile: Dockerfile.jenkins
+    restart: unless-stopped
+    group_add:
+      - "${JENKINS_DOCKER_GID:?Lancer Start-Jenkins.ps1}"
+    environment:
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    ports:
+      - "127.0.0.1:8090:8080"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "5", "http://127.0.0.1:8080/login"]
+      interval: 10s
+      timeout: 6s
+      start_period: 30s
+      retries: 24
+
+volumes:
+  jenkins_home:
+    external: true
+    name: jenkins_home
