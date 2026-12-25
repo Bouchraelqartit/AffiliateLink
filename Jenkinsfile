@@ -79,5 +79,41 @@ docker push "$IMAGE_REPOSITORY:$IMAGE_TAG"
                 }
             }
         }
+        stage('Deploiement AWS') {
+            options {
+                timeout(time: 10, unit: 'MINUTES')
+            }
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'aws-ssh-credentials',
+                        keyFileVariable: 'SSH_KEY',
+                        usernameVariable: 'SSH_USER'
+                    ),
+                    string(credentialsId: 'aws-host', variable: 'AWS_HOST'),
+                    string(credentialsId: 'aws-known-hosts', variable: 'AWS_KNOWN_HOSTS')
+                ]) {
+                    sh '''#!/bin/sh
+set +x
+set -eu
+known_hosts=$(mktemp)
+trap 'rm -f "$known_hosts"' EXIT
+chmod 600 "$known_hosts"
+printf '%s\\n' "$AWS_KNOWN_HOSTS" > "$known_hosts"
+
+ssh -i "$SSH_KEY" \\
+    -o BatchMode=yes \\
+    -o IdentitiesOnly=yes \\
+    -o ConnectTimeout=15 \\
+    -o ServerAliveInterval=15 \\
+    -o ServerAliveCountMax=20 \\
+    -o StrictHostKeyChecking=yes \\
+    -o UserKnownHostsFile="$known_hosts" \\
+    "$SSH_USER@$AWS_HOST" \\
+    "/opt/affiliatelink/deploy.sh $IMAGE_TAG"
+'''
+                }
+            }
+        }
     }
 }
